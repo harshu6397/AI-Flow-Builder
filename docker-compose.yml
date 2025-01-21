@@ -1,0 +1,61 @@
+version: '3.8'
+
+services:
+  app:
+    build: .
+    container_name: aiflow_app
+    ports:
+      - "8000:8000"
+    volumes:
+      - .:/app
+    environment:
+      - MONGODB_URL=mongodb://mongodb:27017
+      - DATABASE_NAME=aiflowbuilder
+      - REDIS_URL=redis://redis:6379
+      - SECRET_KEY=${SECRET_KEY:-your-secret-key-here}
+      - ACCESS_TOKEN_EXPIRE_MINUTES=${ACCESS_TOKEN_EXPIRE_MINUTES:-11520}
+    depends_on:
+      - mongodb
+      - redis
+      - ollama
+    networks:
+      - aiflow_network
+
+  mongodb:
+    image: mongo:latest
+    container_name: aiflow_mongodb
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongodb_data:/data/db
+    networks:
+      - aiflow_network
+
+  redis:
+    image: redis:latest
+    container_name: aiflow_redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    networks:
+      - aiflow_network
+
+  ollama:
+    image: ollama/ollama:latest
+    container_name: aiflow_ollama
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+    networks:
+      - aiflow_network
+
+volumes:
+  mongodb_data:
+  redis_data:
+  ollama_data:
+
+networks:
+  aiflow_network:
+    driver: bridge 

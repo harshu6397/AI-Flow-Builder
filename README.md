@@ -1,54 +1,124 @@
-# AI Flow Builder Backend
+# AI Flow Builder
 
-A FastAPI-based backend system for building and managing AI workflows, similar to Flowise AI.
+A powerful workflow builder for AI components with FastAPI backend.
 
 ## Features
 
-- Visual workflow builder API
-- LLM integration support
-- Component management
-- Workflow execution engine
-- User authentication and authorization
-- Workflow persistence and management
+- User Authentication & Authorization
+- Component Management
+- Workflow Management
+- LLM Integration with Ollama
+- Real-time Execution
+- MongoDB for Data Storage
+- Redis for Caching
 
-## Setup
+## Prerequisites
 
-1. Create a virtual environment:
+- Docker
+- Docker Compose
+
+## Quick Start
+
+1. Clone the repository:
 ```bash
-python -m venv venv
-source venv/bin/activate  # On Windows: .\venv\Scripts\activate
+git clone <repository-url>
+cd intagram_post_creator
 ```
 
-2. Install dependencies:
-```bash
-pip install -r requirements.txt
-```
-
-3. Set up environment variables:
+2. Create a `.env` file:
 ```bash
 cp .env.example .env
-# Edit .env with your configurations
 ```
 
-4. Run the application:
+3. Update the environment variables in `.env` file:
+```env
+# Security
+SECRET_KEY=your-secret-key-here
+ACCESS_TOKEN_EXPIRE_MINUTES=11520
+
+# Database
+MONGODB_URL=mongodb://mongodb:27017
+DATABASE_NAME=aiflowbuilder
+
+# Redis
+REDIS_URL=redis://redis:6379
+```
+
+4. Start the application using Docker Compose:
 ```bash
-uvicorn app.main:app --reload
+docker-compose up -d
+```
+
+The application will be available at `http://localhost:8000`
+
+## Services
+
+- FastAPI Application: `http://localhost:8000`
+- MongoDB: `localhost:27017`
+- Redis: `localhost:6379`
+- Ollama: `http://localhost:11434`
+
+## API Documentation
+
+Once the application is running, you can access:
+- Swagger UI: `http://localhost:8000/docs`
+- ReDoc: `http://localhost:8000/redoc`
+
+## Development
+
+To run the application in development mode:
+
+```bash
+# Start all services
+docker-compose up -d
+
+# View logs
+docker-compose logs -f app
+
+# Stop all services
+docker-compose down
+```
+
+## Testing
+
+```bash
+# Run tests
+docker-compose exec app pytest
+
+# Run tests with coverage
+docker-compose exec app pytest --cov=app
 ```
 
 ## Project Structure
 
 ```
-app/
-├── api/            # API routes
-├── core/           # Core configurations
-├── models/         # Database models
-├── schemas/        # Pydantic schemas
-├── services/       # Business logic
-└── utils/          # Utility functions
+.
+├── app/
+│   ├── api/
+│   │   └── v1/
+│   ├── constants/
+│   ├── core/
+│   ├── handlers/
+│   ├── models/
+│   ├── schemas/
+│   └── services/
+├── tests/
+├── .env.example
+├── .gitignore
+├── docker-compose.yml
+├── Dockerfile
+├── README.md
+└── requirements.txt
 ```
 
-## API Documentation
+## Contributing
 
-Once the server is running, visit:
-- Swagger UI: http://localhost:8000/docs
-- ReDoc: http://localhost:8000/redoc
+1. Fork the repository
+2. Create your feature branch
+3. Commit your changes
+4. Push to the branch
+5. Create a new Pull Request
+
+## License
+
+This project is licensed under the MIT License - see the LICENSE file for details.
