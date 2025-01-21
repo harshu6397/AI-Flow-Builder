@@ -1,10 +1,16 @@
 from typing import Optional
 from datetime import timedelta
-from app.core.security import verify_password, get_password_hash, create_access_token
+from app.core.security import verify_password, get_password_hash, create_access_token, verify_token
 from app.core.database import get_database
 from app.models.user import UserModel
 from app.schemas.user import UserCreate, UserUpdate, User
 from bson import ObjectId
+from app.constants import (
+    AUTH_EMAIL_EXISTS,
+    DB_CONNECTION_ERROR,
+    AUTH_USER_NOT_FOUND,
+    AUTH_INVALID_TOKEN
+)
 
 class AuthService:
     def __init__(self):
@@ -26,16 +32,19 @@ class AuthService:
             user_data = await db[self.collection_name].find_one({"_id": ObjectId(user_id)})
             if user_data:
                 return UserModel.from_db(user_data)
-        except Exception:
-            pass
+        except Exception as e:
+            raise ValueError(DB_CONNECTION_ERROR)
         return None
     
     async def get_user_by_email(self, email: str) -> Optional[UserModel]:
         """Get user by email."""
-        db = await get_database()
-        user_data = await db[self.collection_name].find_one({"email": email})
-        if user_data:
-            return UserModel.from_db(user_data)
+        try:
+            db = await get_database()
+            user_data = await db[self.collection_name].find_one({"email": email})
+            if user_data:
+                return UserModel.from_db(user_data)
+        except Exception as e:
+            raise ValueError(DB_CONNECTION_ERROR)
         return None
     
     async def authenticate_user(self, email: str, password: str) -> Optional[UserModel]:
@@ -49,22 +58,27 @@ class AuthService:
     
     async def create_user(self, user_data: UserCreate) -> UserModel:
         """Create new user."""
-        db = await get_database()
-        
-        # Check if user exists
-        if await self.get_user_by_email(user_data.email):
-            raise ValueError("Email already registered")
-        
-        # Create user model
-        user = UserModel(
-            email=user_data.email,
-            username=user_data.username,
-            hashed_password=user_data.password
-        )
-        
-        # Insert into database
-        await db[self.collection_name].insert_one(user.to_db())
-        return user
+        try:
+            db = await get_database()
+            
+            # Check if user exists
+            if await self.get_user_by_email(user_data.email):
+                raise ValueError(AUTH_EMAIL_EXISTS)
+            
+            # Create user model
+            user = UserModel(
+                email=user_data.email,
+                username=user_data.username,
+                hashed_password=user_data.password
+            )
+            
+            # Insert into database
+            await db[self.collection_name].insert_one(user.to_db())
+            return user
+        except Exception as e:
+            if str(e) == AUTH_EMAIL_EXISTS:
+                raise ValueError(AUTH_EMAIL_EXISTS)
+            raise ValueError(DB_CONNECTION_ERROR)
     
     async def update_user(self, user_id: str, user_data: UserUpdate) -> Optional[UserModel]:
         """Update user data."""
@@ -73,9 +87,15 @@ class AuthService:
             update_data = {}
             
             if user_data.email:
+                # Check if email is already taken
+                existing_user = await self.get_user_by_email(user_data.email)
+                if existing_user and str(existing_user.id) != user_id:
+                    raise ValueError(AUTH_EMAIL_EXISTS)
                 update_data["email"] = user_data.email
+            
             if user_data.username:
                 update_data["username"] = user_data.username
+            
             if user_data.password:
                 update_data["hashed_password"] = get_password_hash(user_data.password)
             
@@ -87,8 +107,10 @@ class AuthService:
                 )
                 if result:
                     return UserModel.from_db(result)
-        except Exception:
-            pass
+        except Exception as e:
+            if str(e) == AUTH_EMAIL_EXISTS:
+                raise ValueError(AUTH_EMAIL_EXISTS)
+            raise ValueError(DB_CONNECTION_ERROR)
         return None
     
     def create_user_token(self, user: UserModel) -> str:
@@ -98,3 +120,22 @@ class AuthService:
             data={"user_id": user.id},
             expires_delta=access_token_expires
         )
+    
+    async def get_user_from_token(self, token: str) -> Optional[UserModel]:
+        """Get user from token."""
+        try:
+            payload = verify_token(token)
+            if not payload:
+                raise ValueError(AUTH_INVALID_TOKEN)
+            
+            user_id = payload.get("user_id")
+            if not user_id:
+                raise ValueError(AUTH_INVALID_TOKEN)
+            
+            user = await self.get_user_by_id(user_id)
+            if not user:
+                raise ValueError(AUTH_USER_NOT_FOUND)
+            
+            return user
+        except Exception as e:
+            raise ValueError(AUTH_INVALID_TOKEN)

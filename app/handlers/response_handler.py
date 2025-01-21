@@ -1,8 +1,14 @@
 from typing import Any
 from fastapi.responses import JSONResponse
+from fastapi import status
+from app.constants import (
+    REQUEST_SUCCESSFUL,
+    INTERNAL_SERVER_ERROR,
+    BAD_REQUEST
+)
 
 
-def success(status: bool = True, message: str = "Success", data: Any = None, status_code: int = 200):
+def success(status: bool = True, message: str = REQUEST_SUCCESSFUL, data: Any = None, status_code: int = status.HTTP_200_OK):
     """Generate success response"""
     try:
         return JSONResponse(
@@ -21,7 +27,7 @@ def success(status: bool = True, message: str = "Success", data: Any = None, sta
         }
 
 
-def error(status: bool = False, message: str = "An error occurred", data: Any = None, status_code: int = 400):
+def error(status: bool = False, message: str = BAD_REQUEST, data: Any = None, status_code: int = status.HTTP_400_BAD_REQUEST):
     """Generate error response"""
     try:
         return JSONResponse(

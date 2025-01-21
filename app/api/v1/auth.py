@@ -1,5 +1,5 @@
 from datetime import timedelta
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, status
 from fastapi.security import OAuth2PasswordRequestForm
 from typing import Dict, Any
 from app.schemas.user import UserCreate
@@ -12,6 +12,15 @@ from app.models.user import UserModel
 from app.core.config import settings
 from app.handlers.response_handler import success, error
 from app.handlers.auth_handlers import AuthHandlers
+from app.constants import (
+    AUTH_LOGIN_SUCCESS,
+    AUTH_REGISTER_SUCCESS,
+    AUTH_INVALID_CREDENTIALS,
+    AUTH_EMAIL_EXISTS,
+    TOKEN_TYPE,
+    USER_PROFILE_RETRIEVED
+)
+
 router = APIRouter()
 auth_service = AuthService()    
 auth_handlers = AuthHandlers(auth_service)
@@ -24,8 +33,8 @@ async def register(user_data: UserCreate):
         existing_user = await auth_service.get_user_by_email(user_data.email)
         if existing_user:
             return error(
-                message="User with this email already exists",
-                status_code=400
+                message=AUTH_EMAIL_EXISTS,
+                status_code=status.HTTP_400_BAD_REQUEST
             )
         
         # Hash password
@@ -42,17 +51,17 @@ async def register(user_data: UserCreate):
         )
         
         return success(
-            message="User registered successfully",
+            message=AUTH_REGISTER_SUCCESS,
             data={
                 "user": user.to_dict(),
                 "access_token": access_token,
-                "token_type": "bearer"
+                "token_type": TOKEN_TYPE
             }
         )
     except Exception as e:
         return error(
             message=str(e),
-            status_code=400
+            status_code=status.HTTP_400_BAD_REQUEST
         )
 
 @router.post("/login", response_model=Dict[str, Any])
@@ -62,8 +71,8 @@ async def login(form_data: OAuth2PasswordRequestForm = Depends()):
         user = await auth_service.authenticate_user(form_data.username, form_data.password)
         if not user:
             return error(
-                message="Incorrect email or password",
-                status_code=401
+                message=AUTH_INVALID_CREDENTIALS,
+                status_code=status.HTTP_401_UNAUTHORIZED
             )
         
         access_token = create_access_token(
@@ -72,17 +81,17 @@ async def login(form_data: OAuth2PasswordRequestForm = Depends()):
         )
         
         return success(
-            message="Login successful",
+            message=AUTH_LOGIN_SUCCESS,
             data={
                 "user": user.to_dict(),
                 "access_token": access_token,
-                "token_type": "bearer"
+                "token_type": TOKEN_TYPE
             }
         )
     except Exception as e:
         return error(
             message=str(e),
-            status_code=400
+            status_code=status.HTTP_400_BAD_REQUEST
         )
 
 @router.get("/me", response_model=Dict[str, Any])
@@ -90,11 +99,11 @@ async def read_users_me(current_user: UserModel = Depends(auth_handlers.get_curr
     """Get current user profile."""
     try:
         return success(
-            message="User profile retrieved successfully",
-            data=current_user
+            message=USER_PROFILE_RETRIEVED,
+            data=current_user.to_dict()
         )
     except Exception as e:
         return error(
             message=str(e),
-            status_code=400
+            status_code=status.HTTP_400_BAD_REQUEST
         )
