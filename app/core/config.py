@@ -1,31 +1,38 @@
-from pydantic_settings import BaseSettings
+"""Application configuration."""
 from typing import Optional
+from pydantic_settings import BaseSettings
 import os
 from dotenv import load_dotenv
 
 load_dotenv()
 
 class Settings(BaseSettings):
+    # Project Info
     PROJECT_NAME: str = "AI Flow Builder"
-    VERSION: str = "1.0.0"
+    PROJECT_VERSION: str = "1.0.0"
+    PROJECT_DESCRIPTION: str = "A powerful workflow builder for AI components"
     API_V1_STR: str = "/api/v1"
     
     # Security
-    SECRET_KEY: str = os.getenv("SECRET_KEY", "your-secret-key-here")
-    ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 24 * 8  # 8 days
+    SECRET_KEY: str
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = 11520  # 8 days
     
     # Database
-    MONGODB_URL: str = os.getenv("MONGODB_URL", "mongodb://localhost:27017")
-    DATABASE_NAME: str = os.getenv("DATABASE_NAME", "aiflowbuilder")
+    MONGODB_URL: str
+    DATABASE_NAME: str
     
     # Redis
-    REDIS_URL: str = os.getenv("REDIS_URL", "redis://localhost:6379")
+    REDIS_URL: str
+    
+    # AI Model Providers
+    OPENAI_API_KEY: Optional[str] = None
+    GROQ_API_KEY: Optional[str] = None
+    MISTRAL_API_KEY: Optional[str] = None
     
     # LLM Settings
-    OPENAI_API_KEY: Optional[str] = os.getenv("OPENAI_API_KEY")
     DEFAULT_MODEL: str = "gpt-3.5-turbo"
     
     class Config:
-        case_sensitive = True
+        env_file = ".env"
 
 settings = Settings()

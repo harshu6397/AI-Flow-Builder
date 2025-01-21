@@ -2,12 +2,12 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.core.config import settings
 from app.core.database import connect_to_mongo, close_mongo_connection
-from app.api.v1 import auth, workflows, components
+from app.api.v1 import auth, workflows, components, templates
 
 app = FastAPI(
     title=settings.PROJECT_NAME,
     description="A FastAPI-based backend system for building and managing AI workflows",
-    version=settings.VERSION
+    version=settings.PROJECT_VERSION
 )
 
 # Configure CORS
@@ -41,3 +41,4 @@ async def root():
 app.include_router(auth.router, prefix=settings.API_V1_STR, tags=["Authentication"])
 app.include_router(workflows.router, prefix=settings.API_V1_STR, tags=["Workflows"])
 app.include_router(components.router, prefix=settings.API_V1_STR, tags=["Components"])
+app.include_router(templates.router, prefix=settings.API_V1_STR, tags=["Templates"])

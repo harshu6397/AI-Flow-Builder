@@ -31,7 +31,7 @@ async def create_workflow(
         workflow = await workflow_service.create_workflow(current_user.id, workflow_data)
         return success(
             message=WORKFLOW_CREATED,
-            data=workflow.dict()
+            data=workflow
         )
     except Exception as e:
         return error(
@@ -138,7 +138,6 @@ async def execute_workflow(
                 data={
                     "workflow_id": result.workflow_id,
                     "execution_time": result.execution_time,
-                    "inputs": result.inputs
                 },
                 status_code=status.HTTP_400_BAD_REQUEST
             )

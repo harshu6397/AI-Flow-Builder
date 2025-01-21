@@ -31,7 +31,7 @@ async def create_component(
         component = await component_service.create_component(component_data)
         return success(
             message=COMPONENT_CREATED,
-            data=component.dict()
+            data=component
         )
     except Exception as e:
         return error(

@@ -1,5 +1,7 @@
 from typing import List, Optional, Dict, Any
 from datetime import datetime
+import openai
+import groq
 from app.core.database import get_database
 from app.models.component import ComponentModel
 from app.schemas.component import ComponentCreate, ComponentUpdate, ComponentExecutionResult
@@ -7,6 +9,8 @@ from bson import ObjectId
 import json
 import requests
 from app.utils.logger import logger
+from app.core.config import settings
+
 class ComponentService:
     def __init__(self):
         self.collection_name = ComponentModel.collection_name
@@ -27,7 +31,7 @@ class ComponentService:
         )
         
         await db[self.collection_name].insert_one(component.to_db())
-        return component
+        return component.to_dict()
     
     async def get_component(self, component_id: str) -> Optional[ComponentModel]:
         """Get component by ID."""
@@ -78,6 +82,7 @@ class ComponentService:
         
         # Check for required inputs
         for input_schema in component.inputs:
+            logger.info(f"Input schema: {input_schema}")
             if input_schema.required and input_schema.name not in input_data:
                 raise ValueError(f"Required input '{input_schema.name}' is missing")
             
@@ -142,6 +147,9 @@ class ComponentService:
             'Exception': Exception,
             'ValueError': ValueError,
             'requests': requests,
+            'openai': openai,
+            'settings': settings,
+            'groq': groq,
         }
         
         # Create local namespace for execution
@@ -175,7 +183,9 @@ class ComponentService:
         component = await self.get_component(component_id)
         if not component:
             raise ValueError("Component not found")
-        
+
+        logger.info(f"Inside execute_component: {component.name} (ID: {component.id})")
+        logger.info(f"Input data: {input_data}")
         start_time = datetime.utcnow()
         outputs = {}
         error = None
