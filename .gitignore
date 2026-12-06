@@ -51,3 +51,5 @@ db.sqlite3
 # Temporary files
 tmp/
 temp/
+# keep the example env file
+!.env.example
