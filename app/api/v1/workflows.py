@@ -1,157 +1,69 @@
-from fastapi import APIRouter, Depends, HTTPException, status
-from typing import List, Dict, Any
-from app.schemas.workflow import WorkflowCreate, WorkflowUpdate, WorkflowExecutionResult
-from app.services.auth_service import AuthService
-from app.services.workflow_service import WorkflowService
-from app.handlers.auth_handlers import AuthHandlers
-from app.models.user import UserModel
-from app.handlers.response_handler import success, error
-from app.constants import (
-    WORKFLOW_CREATED,
-    WORKFLOW_UPDATED,
-    WORKFLOW_DELETED,
-    WORKFLOW_RETRIEVED,
-    WORKFLOW_LIST_RETRIEVED,
-    WORKFLOW_EXECUTED,
-    WORKFLOW_NOT_FOUND,
-    WORKFLOW_EXECUTION_ERROR
-)
+from fastapi import APIRouter, Depends, Query, status
+from motor.motor_asyncio import AsyncIOMotorDatabase
 
-router = APIRouter()
-workflow_service = WorkflowService()
-auth_handlers = AuthHandlers(AuthService())
+from app.core.database import get_db
+from app.core.errors import envelope
+from app.schemas.user import UserOut
+from app.schemas.workflow import RunRequest, WorkflowCreate, WorkflowUpdate
+from app.services import workflow_service
+from app.services.auth_service import current_user
 
-@router.post("/workflows", response_model=Dict[str, Any])
-async def create_workflow(
-    workflow_data: WorkflowCreate,
-    current_user: UserModel = Depends(auth_handlers.get_current_user)
-):
-    """Create new workflow."""
-    try:
-        workflow = await workflow_service.create_workflow(current_user.id, workflow_data)
-        return success(
-            message=WORKFLOW_CREATED,
-            data=workflow
-        )
-    except Exception as e:
-        return error(
-            message=str(e),
-            status_code=status.HTTP_400_BAD_REQUEST
-        )
+router = APIRouter(prefix="/workflows", tags=["Workflows"])
 
-@router.get("/workflows", response_model=Dict[str, Any])
-async def get_workflows(current_user: UserModel = Depends(auth_handlers.get_current_user)):
-    """Get all workflows for current user."""
-    try:
-        workflows = await workflow_service.get_user_workflows(current_user.id)
-        return success(
-            message=WORKFLOW_LIST_RETRIEVED,
-            data=[w.dict() for w in workflows]
-        )
-    except Exception as e:
-        return error(
-            message=str(e),
-            status_code=status.HTTP_400_BAD_REQUEST
-        )
 
-@router.get("/workflows/{workflow_id}", response_model=Dict[str, Any])
-async def get_workflow(
-    workflow_id: str,
-    current_user: UserModel = Depends(auth_handlers.get_current_user)
-):
-    """Get workflow by ID."""
-    try:
-        workflow = await workflow_service.get_workflow(workflow_id)
-        if not workflow:
-            return error(
-                message=WORKFLOW_NOT_FOUND,
-                status_code=status.HTTP_404_NOT_FOUND
-            )
-        return success(
-            message=WORKFLOW_RETRIEVED,
-            data=workflow.dict()
-        )
-    except Exception as e:
-        return error(
-            message=str(e),
-            status_code=status.HTTP_400_BAD_REQUEST
-        )
+@router.post("", status_code=status.HTTP_201_CREATED)
+async def create_workflow(data: WorkflowCreate, user: UserOut = Depends(current_user),
+                          db: AsyncIOMotorDatabase = Depends(get_db)):
+    workflow = await workflow_service.create(db, user.id, data)
+    return envelope(True, "Workflow created", workflow.model_dump(mode="json"))
 
-@router.put("/workflows/{workflow_id}", response_model=Dict[str, Any])
-async def update_workflow(
-    workflow_id: str,
-    workflow_data: WorkflowUpdate,
-    current_user: UserModel = Depends(auth_handlers.get_current_user)
-):
-    """Update workflow."""
-    try:
-        workflow = await workflow_service.update_workflow(workflow_id, workflow_data)
-        if not workflow:
-            return error(
-                message=WORKFLOW_NOT_FOUND,
-                status_code=status.HTTP_404_NOT_FOUND
-            )
-        return success(
-            message=WORKFLOW_UPDATED,
-            data=workflow.dict()
-        )
-    except Exception as e:
-        return error(
-            message=str(e),
-            status_code=status.HTTP_400_BAD_REQUEST
-        )
 
-@router.delete("/workflows/{workflow_id}", response_model=Dict[str, Any])
-async def delete_workflow(
-    workflow_id: str,
-    current_user: UserModel = Depends(auth_handlers.get_current_user)
-):
-    """Delete workflow."""
-    try:
-        deleted = await workflow_service.delete_workflow(workflow_id)
-        if not deleted:
-            return error(
-                message=WORKFLOW_NOT_FOUND,
-                status_code=status.HTTP_404_NOT_FOUND
-            )
-        return success(
-            message=WORKFLOW_DELETED
-        )
-    except Exception as e:
-        return error(
-            message=str(e),
-            status_code=status.HTTP_400_BAD_REQUEST
-        )
+@router.post("/validate")
+async def validate_workflow(data: WorkflowCreate, user: UserOut = Depends(current_user),
+                            db: AsyncIOMotorDatabase = Depends(get_db)):
+    """Check a workflow without saving it. Returns the order the nodes would run in."""
+    order = await workflow_service.validate(db, user.id, data)
+    return envelope(True, "Workflow is valid", {"run_order": order})
 
-@router.post("/workflows/{workflow_id}/execute", response_model=Dict[str, Any])
-async def execute_workflow(
-    workflow_id: str,
-    input_data: Dict[str, Any],
-    current_user: UserModel = Depends(auth_handlers.get_current_user)
-):
-    """Execute workflow."""
-    try:
-        result = await workflow_service.execute_workflow(workflow_id, input_data)
-        if result.error:
-            return error(
-                message=f"{WORKFLOW_EXECUTION_ERROR}: {result.error}",
-                data={
-                    "workflow_id": result.workflow_id,
-                    "execution_time": result.execution_time,
-                },
-                status_code=status.HTTP_400_BAD_REQUEST
-            )
-        return success(
-            message=WORKFLOW_EXECUTED,
-            data={
-                "workflow_id": result.workflow_id,
-                "status": result.status,
-                "result": result.result,
-                "execution_time": result.execution_time
-            }
-        )
-    except Exception as e:
-        return error(
-            message=str(e),
-            status_code=status.HTTP_400_BAD_REQUEST
-        )
+
+@router.get("")
+async def list_workflows(user: UserOut = Depends(current_user), db: AsyncIOMotorDatabase = Depends(get_db)):
+    items = await workflow_service.list_for_user(db, user.id)
+    return envelope(True, "Workflows", [w.model_dump(mode="json") for w in items])
+
+
+@router.get("/{workflow_id}")
+async def get_workflow(workflow_id: str, user: UserOut = Depends(current_user),
+                       db: AsyncIOMotorDatabase = Depends(get_db)):
+    workflow = await workflow_service.get(db, user.id, workflow_id)
+    return envelope(True, "Workflow", workflow.model_dump(mode="json"))
+
+
+@router.patch("/{workflow_id}")
+async def update_workflow(workflow_id: str, data: WorkflowUpdate, user: UserOut = Depends(current_user),
+                          db: AsyncIOMotorDatabase = Depends(get_db)):
+    workflow = await workflow_service.update(db, user.id, workflow_id, data)
+    return envelope(True, "Workflow updated", workflow.model_dump(mode="json"))
+
+
+@router.delete("/{workflow_id}")
+async def delete_workflow(workflow_id: str, user: UserOut = Depends(current_user),
+                          db: AsyncIOMotorDatabase = Depends(get_db)):
+    await workflow_service.delete(db, user.id, workflow_id)
+    return envelope(True, "Workflow deleted")
+
+
+@router.post("/{workflow_id}/run")
+async def run_workflow(workflow_id: str, body: RunRequest, user: UserOut = Depends(current_user),
+                       db: AsyncIOMotorDatabase = Depends(get_db)):
+    """Run the workflow. A failed node still returns 200 with status "failed" and the full trace."""
+    execution = await workflow_service.execute(db, user.id, workflow_id, body.input)
+    message = "Workflow ran successfully" if execution.status == "success" else "Workflow failed"
+    return envelope(execution.status == "success", message, execution.model_dump(mode="json"))
+
+
+@router.get("/{workflow_id}/executions")
+async def list_executions(workflow_id: str, limit: int = Query(20, ge=1, le=100),
+                          user: UserOut = Depends(current_user), db: AsyncIOMotorDatabase = Depends(get_db)):
+    items = await workflow_service.list_executions(db, user.id, workflow_id, limit)
+    return envelope(True, "Executions", [e.model_dump(mode="json") for e in items])

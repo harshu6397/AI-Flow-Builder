@@ -47,4 +47,6 @@ logs/
 .coverage
 htmlcov/
 .pytest_cache/
-.mypy_cache/ 
+.mypy_cache/ .env.*
+tests/
+.github/

@@ -1,61 +1,41 @@
-version: '3.8'
-
 services:
   app:
     build: .
     container_name: aiflow_app
     ports:
       - "8000:8000"
-    volumes:
-      - .:/app
+    env_file: .env
     environment:
-      - MONGODB_URL=mongodb://mongodb:27017
-      - DATABASE_NAME=aiflowbuilder
-      - REDIS_URL=redis://redis:6379
-      - SECRET_KEY=${SECRET_KEY:-your-secret-key-here}
-      - ACCESS_TOKEN_EXPIRE_MINUTES=${ACCESS_TOKEN_EXPIRE_MINUTES:-11520}
+      MONGODB_URL: mongodb://mongodb:27017
+      REDIS_URL: redis://redis:6379/0
+      OLLAMA_BASE_URL: http://ollama:11434  # service name, not localhost: each container has its own localhost
     depends_on:
       - mongodb
       - redis
-      - ollama
-    networks:
-      - aiflow_network
 
   mongodb:
-    image: mongo:latest
+    image: mongo:7
     container_name: aiflow_mongodb
     ports:
-      - "27017:27017"
+      - "127.0.0.1:27017:27017"  # local only, for running the app outside Docker
     volumes:
       - mongodb_data:/data/db
-    networks:
-      - aiflow_network
 
   redis:
-    image: redis:latest
+    image: redis:7-alpine
     container_name: aiflow_redis
     ports:
-      - "6379:6379"
-    volumes:
-      - redis_data:/data
-    networks:
-      - aiflow_network
+      - "127.0.0.1:6379:6379"
 
+  # Local models, optional: docker compose --profile ollama up -d
+  # then: docker compose exec ollama ollama pull llama3.2:1b
   ollama:
     image: ollama/ollama:latest
     container_name: aiflow_ollama
-    ports:
-      - "11434:11434"
+    profiles: ["ollama"]
     volumes:
       - ollama_data:/root/.ollama
-    networks:
-      - aiflow_network
 
 volumes:
   mongodb_data:
-  redis_data:
   ollama_data:
-
-networks:
-  aiflow_network:
-    driver: bridge 

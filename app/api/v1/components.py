@@ -1,160 +1,45 @@
-from fastapi import APIRouter, Depends, HTTPException, status
-from typing import List, Optional, Dict, Any
-from app.schemas.component import ComponentCreate, ComponentUpdate, ComponentExecutionResult
-from app.services.auth_service import AuthService
-from app.services.component_service import ComponentService
-from app.handlers.auth_handlers import AuthHandlers
-from app.models.user import UserModel
-from app.handlers.response_handler import success, error
-from app.constants import (
-    COMPONENT_CREATED,
-    COMPONENT_UPDATED,
-    COMPONENT_DELETED,
-    COMPONENT_RETRIEVED,
-    COMPONENT_LIST_RETRIEVED,
-    COMPONENT_EXECUTED,
-    COMPONENT_NOT_FOUND,
-    COMPONENT_EXECUTION_ERROR
-)
+from fastapi import APIRouter, Depends, status
+from motor.motor_asyncio import AsyncIOMotorDatabase
 
-router = APIRouter()
-component_service = ComponentService()
-auth_handlers = AuthHandlers(AuthService())
+from app.core.database import get_db
+from app.core.errors import envelope
+from app.schemas.component import ComponentCreate, ComponentUpdate
+from app.schemas.user import UserOut
+from app.services import component_service
+from app.services.auth_service import current_user
 
-@router.post("/components", response_model=Dict[str, Any])
-async def create_component(
-    component_data: ComponentCreate,
-    current_user: UserModel = Depends(auth_handlers.get_current_user)
-):
-    """Create new component."""
-    try:
-        component = await component_service.create_component(component_data)
-        return success(
-            message=COMPONENT_CREATED,
-            data=component
-        )
-    except Exception as e:
-        return error(
-            message=str(e),
-            status_code=status.HTTP_400_BAD_REQUEST
-        )
+router = APIRouter(prefix="/components", tags=["Components"])
 
-@router.get("/components", response_model=Dict[str, Any])
-async def get_components(
-    category: Optional[str] = None,
-    current_user: UserModel = Depends(auth_handlers.get_current_user)
-):
-    """Get all components, optionally filtered by category."""
-    try:
-        components = await component_service.get_components(category)
-        return success(
-            message=COMPONENT_LIST_RETRIEVED,
-            data=[c.dict() for c in components]
-        )
-    except Exception as e:
-        return error(
-            message=str(e),
-            status_code=status.HTTP_400_BAD_REQUEST
-        )
 
-@router.get("/components/{component_id}", response_model=Dict[str, Any])
-async def get_component(
-    component_id: str,
-    current_user: UserModel = Depends(auth_handlers.get_current_user)
-):
-    """Get component by ID."""
-    try:
-        component = await component_service.get_component(component_id)
-        if not component:
-            return error(
-                message=COMPONENT_NOT_FOUND,
-                status_code=status.HTTP_404_NOT_FOUND
-            )
-        return success(
-            message=COMPONENT_RETRIEVED,
-            data=component.dict()
-        )
-    except Exception as e:
-        return error(
-            message=str(e),
-            status_code=status.HTTP_400_BAD_REQUEST
-        )
+@router.post("", status_code=status.HTTP_201_CREATED)
+async def create_component(data: ComponentCreate, user: UserOut = Depends(current_user),
+                           db: AsyncIOMotorDatabase = Depends(get_db)):
+    component = await component_service.create(db, user.id, data)
+    return envelope(True, "Component created", component.model_dump(mode="json"))
 
-@router.put("/components/{component_id}", response_model=Dict[str, Any])
-async def update_component(
-    component_id: str,
-    component_data: ComponentUpdate,
-    current_user: UserModel = Depends(auth_handlers.get_current_user)
-):
-    """Update component."""
-    try:
-        component = await component_service.update_component(component_id, component_data)
-        if not component:
-            return error(
-                message=COMPONENT_NOT_FOUND,
-                status_code=status.HTTP_404_NOT_FOUND
-            )
-        return success(
-            message=COMPONENT_UPDATED,
-            data=component.dict()
-        )
-    except Exception as e:
-        return error(
-            message=str(e),
-            status_code=status.HTTP_400_BAD_REQUEST
-        )
 
-@router.delete("/components/{component_id}", response_model=Dict[str, Any])
-async def delete_component(
-    component_id: str,
-    current_user: UserModel = Depends(auth_handlers.get_current_user)
-):
-    """Delete component."""
-    try:
-        deleted = await component_service.delete_component(component_id)
-        if not deleted:
-            return error(
-                message=COMPONENT_NOT_FOUND,
-                status_code=status.HTTP_404_NOT_FOUND
-            )
-        return success(
-            message=COMPONENT_DELETED
-        )
-    except Exception as e:
-        return error(
-            message=str(e),
-            status_code=status.HTTP_400_BAD_REQUEST
-        )
+@router.get("")
+async def list_components(user: UserOut = Depends(current_user), db: AsyncIOMotorDatabase = Depends(get_db)):
+    items = await component_service.list_for_user(db, user.id)
+    return envelope(True, "Components", [c.model_dump(mode="json") for c in items])
 
-@router.post("/components/{component_id}/execute", response_model=Dict[str, Any])
-async def execute_component(
-    component_id: str,
-    input_data: Dict[str, Any],
-    current_user: UserModel = Depends(auth_handlers.get_current_user)
-):
-    """Execute component."""
-    try:
-        result = await component_service.execute_component(component_id, input_data)
-        if result.error:
-            return error(
-                message=f"{COMPONENT_EXECUTION_ERROR}: {result.error}",
-                data={
-                    "component_id": result.component_id,
-                    "execution_time": result.execution_time,
-                    "inputs": result.inputs
-                },
-                status_code=status.HTTP_400_BAD_REQUEST
-            )
-        return success(
-            message=COMPONENT_EXECUTED,
-            data={
-                "component_id": result.component_id,
-                "outputs": result.outputs,
-                "execution_time": result.execution_time
-            }
-        )
-    except Exception as e:
-        return error(
-            message=str(e),
-            status_code=status.HTTP_400_BAD_REQUEST
-        )
+
+@router.get("/{component_id}")
+async def get_component(component_id: str, user: UserOut = Depends(current_user),
+                        db: AsyncIOMotorDatabase = Depends(get_db)):
+    component = await component_service.get(db, user.id, component_id)
+    return envelope(True, "Component", component.model_dump(mode="json"))
+
+
+@router.patch("/{component_id}")
+async def update_component(component_id: str, data: ComponentUpdate, user: UserOut = Depends(current_user),
+                           db: AsyncIOMotorDatabase = Depends(get_db)):
+    component = await component_service.update(db, user.id, component_id, data)
+    return envelope(True, "Component updated", component.model_dump(mode="json"))
+
+
+@router.delete("/{component_id}")
+async def delete_component(component_id: str, user: UserOut = Depends(current_user),
+                           db: AsyncIOMotorDatabase = Depends(get_db)):
+    await component_service.delete(db, user.id, component_id)
+    return envelope(True, "Component deleted")

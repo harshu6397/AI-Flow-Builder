@@ -1,57 +1,25 @@
-from pydantic import BaseModel, Field, ConfigDict
-from typing import Dict, List, Optional, Any
 from datetime import datetime
+from typing import Any, Dict, Optional
 
-class ComponentInput(BaseModel):
-    name: str
-    type: str
-    description: Optional[str] = None
-    required: bool = True
-    default: Optional[Any] = None
-    
-    model_config = ConfigDict(from_attributes=True)
+from pydantic import BaseModel, Field
 
-class ComponentOutput(BaseModel):
-    name: str
-    type: str
-    description: Optional[str] = None
-    
-    model_config = ConfigDict(from_attributes=True)
 
-class ComponentBase(BaseModel):
-    name: str
-    description: Optional[str] = None
-    type: str
-    category: str
-    inputs: List[ComponentInput]
-    outputs: List[ComponentOutput]
-    icon: Optional[str] = None
-    
-    model_config = ConfigDict(from_attributes=True)
+class ComponentCreate(BaseModel):
+    """A saved, reusable node configuration, e.g. 'Groq llama, temperature 0.2'."""
 
-class ComponentCreate(ComponentBase):
-    code: str
+    name: str = Field(..., min_length=1, max_length=100)
+    type: str = Field(..., description="One of the node types from GET /api/v1/nodes")
+    params: Dict[str, Any] = Field(default_factory=dict)
+    description: Optional[str] = Field(None, max_length=500)
 
-class ComponentUpdate(ComponentBase):
-    code: Optional[str] = None
 
-class ComponentInDB(ComponentBase):
+class ComponentUpdate(BaseModel):
+    name: Optional[str] = Field(None, min_length=1, max_length=100)
+    params: Optional[Dict[str, Any]] = None
+    description: Optional[str] = Field(None, max_length=500)
+
+
+class ComponentOut(ComponentCreate):
     id: str
-    code: str
-    created_at: datetime = Field(default_factory=datetime.utcnow)
-    updated_at: datetime = Field(default_factory=datetime.utcnow)
-    is_active: bool = True
-    
-    model_config = ConfigDict(from_attributes=True)
-
-class Component(ComponentInDB):
-    pass
-
-class ComponentExecutionResult(BaseModel):
-    component_id: str
-    inputs: Dict[str, Any]
-    outputs: Dict[str, Any]
-    error: Optional[str] = None
-    execution_time: float
-    
-    model_config = ConfigDict(from_attributes=True)
+    created_at: datetime
+    updated_at: datetime

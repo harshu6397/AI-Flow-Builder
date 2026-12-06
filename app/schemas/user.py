@@ -1,40 +1,22 @@
-from pydantic import BaseModel, EmailStr, ConfigDict
-from typing import Optional
+from datetime import datetime
 
-class UserBase(BaseModel):
+from pydantic import BaseModel, EmailStr, Field
+
+
+class UserCreate(BaseModel):
     email: EmailStr
-    username: str
-    
-    model_config = ConfigDict(from_attributes=True)
-    
-class UserCreate(UserBase):
-    password: str
-    
-class UserUpdate(BaseModel):
-    email: Optional[EmailStr] = None
-    username: Optional[str] = None
-    password: Optional[str] = None
-    
-    model_config = ConfigDict(from_attributes=True)
-    
-class UserInDB(UserBase):
-    id: str
-    is_active: bool = True
-    hashed_password: str
-    
-    model_config = ConfigDict(from_attributes=True)
-    
-class User(BaseModel):
+    username: str = Field(..., min_length=2, max_length=50)
+    password: str = Field(..., min_length=8, max_length=72)  # bcrypt uses at most 72 bytes
+
+
+class UserOut(BaseModel):
     id: str
     email: EmailStr
     username: str
-    is_active: bool = True
-    
-    model_config = ConfigDict(from_attributes=True)
+    created_at: datetime
 
-class Token(BaseModel):
+
+class TokenOut(BaseModel):
     access_token: str
     token_type: str = "bearer"
-    
-class TokenData(BaseModel):
-    user_id: Optional[str] = None
+    user: UserOut
