@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>AI Flow Builder</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%237c3aed'/><circle cx='9' cy='16' r='4' fill='white'/><circle cx='23' cy='9' r='4' fill='white'/><circle cx='23' cy='23' r='4' fill='white'/><path d='M12 15l8-5M12 17l8 5' stroke='white' stroke-width='2'/></svg>" />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <!-- Login / register -->
+  <section id="auth-view" class="auth hidden">
+    <div class="auth-card">
+      <div class="brand big"><span class="logo"></span>AI Flow Builder</div>
+      <p class="muted">Build AI workflows as graphs: prompt templates, LLM calls (OpenAI, Groq, Mistral, Ollama), text and JSON steps. Run them and see every step.</p>
+      <div class="tabs" role="tablist">
+        <button class="tab active" data-auth="login">Log in</button>
+        <button class="tab" data-auth="register">Create account</button>
+      </div>
+      <form id="auth-form">
+        <label class="register-only hidden">Username<input name="username" autocomplete="username" minlength="2" /></label>
+        <label>Email<input name="email" type="email" required autocomplete="email" /></label>
+        <label>Password<input name="password" type="password" required minlength="8" autocomplete="current-password" /></label>
+        <button class="btn primary wide" type="submit" id="auth-submit">Log in</button>
+        <p class="error" id="auth-error"></p>
+      </form>
+    </div>
+  </section>
+
+  <!-- App -->
+  <section id="app-view" class="app hidden">
+    <header class="topbar">
+      <div class="brand"><span class="logo"></span>AI Flow Builder</div>
+      <div class="providers" id="providers"></div>
+      <div class="user"><span id="user-name"></span><a href="/docs" target="_blank" class="btn ghost">API docs</a><button class="btn ghost" id="logout">Log out</button></div>
+    </header>
+
+    <aside class="sidebar">
+      <div class="side-head">
+        <h2>Workflows</h2>
+        <button class="btn small" id="new-blank" title="New empty workflow">+ New</button>
+      </div>
+      <ul id="workflow-list" class="wf-list"></ul>
+      <h3>Start from an example</h3>
+      <div id="examples" class="examples"></div>
+    </aside>
+
+    <main class="canvas-wrap">
+      <div class="canvas-head">
+        <div>
+          <h1 id="wf-name">No workflow selected</h1>
+          <p class="muted" id="wf-desc">Pick a workflow on the left or start from an example.</p>
+        </div>
+        <div class="legend"><span class="dot s-success"></span>success <span class="dot s-error"></span>error <span class="dot s-skipped"></span>skipped</div>
+      </div>
+      <div id="canvas" class="canvas"><div class="empty">Your workflow graph appears here.</div></div>
+      <div id="node-detail" class="node-detail hidden"></div>
+    </main>
+
+    <aside class="panel">
+      <div class="tabs" role="tablist">
+        <button class="tab active" data-panel="run">Run</button>
+        <button class="tab" data-panel="definition">Definition</button>
+        <button class="tab" data-panel="history">History</button>
+      </div>
+
+      <div class="panel-body" data-panel-body="run">
+        <label>Input <span class="muted">(JSON the first nodes can use)</span>
+          <textarea id="run-input" spellcheck="false" rows="7"></textarea>
+        </label>
+        <button class="btn primary wide" id="run-btn" disabled>▶ Run workflow</button>
+        <div id="run-result"></div>
+      </div>
+
+      <div class="panel-body hidden" data-panel-body="definition">
+        <label>Name<input id="def-name" /></label>
+        <label>Workflow JSON <span class="muted">(nodes + edges)</span>
+          <textarea id="def-json" spellcheck="false" rows="18"></textarea>
+        </label>
+        <div class="row">
+          <button class="btn" id="validate-btn">Validate</button>
+          <button class="btn primary" id="save-btn">Save</button>
+          <button class="btn danger" id="delete-btn">Delete</button>
+        </div>
+        <div id="def-result"></div>
+        <details class="help"><summary>Node types</summary><div id="node-types"></div></details>
+      </div>
+
+      <div class="panel-body hidden" data-panel-body="history">
+        <div id="history"></div>
+      </div>
+    </aside>
+  </section>
+
+  <div id="toast" class="toast hidden"></div>
+  <script src="/static/app.js"></script>
+</body>
+</html>
