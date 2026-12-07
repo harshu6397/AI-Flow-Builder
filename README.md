@@ -1,6 +1,6 @@
 # AI Flow Builder
 
-[![CI](https://github.com/harshu6397/AI-Flow-Builder/actions/workflows/ci.yml/badge.svg)](https://github.com/harshu6397/AI-Flow-Builder/actions/workflows/ci.yml)
+[![CI](https://github.com/harshu6397/ai-workflow-engine/actions/workflows/ci.yml/badge.svg)](https://github.com/harshu6397/ai-workflow-engine/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)
 ![MongoDB](https://img.shields.io/badge/MongoDB-47A248?logo=mongodb&logoColor=white)
@@ -59,8 +59,8 @@ flowchart LR
 ## Quick start (Docker)
 
 ```bash
-git clone https://github.com/harshu6397/AI-Flow-Builder.git
-cd AI-Flow-Builder
+git clone https://github.com/harshu6397/ai-workflow-engine.git
+cd ai-workflow-engine
 cp .env.example .env        # set SECRET_KEY and at least one provider key
 docker compose up -d --build
 ```
